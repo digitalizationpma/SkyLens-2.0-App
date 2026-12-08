@@ -38,6 +38,10 @@
   '.slsel-sheet .grab{width:40px;height:4px;border-radius:4px;background:var(--slsel-line,#D5DAE5);margin:4px auto 10px;flex:none}' +
   '.slsel-sheet .ttl{font-size:15px;font-weight:800;padding:0 10px 8px;flex:none}' +
   '.slsel-sheet .lst{overflow:auto;overscroll-behavior:contain}' +
+  '.slsel-reg{font-weight:800}.slsel-reg .rc{font-size:12px;font-weight:600;color:var(--muted,#6B7488);margin-left:6px}' +
+  '.slsel-reg .chev{width:16px;height:16px;flex:none;color:var(--muted,#6B7488);transition:transform .15s}.slsel-reg[aria-expanded=true] .chev{transform:rotate(180deg)}' +
+  '.slsel-reg.has-sel{color:var(--or-ink,#B9480A)}' +
+  '.slsel-sub{margin:2px 0 6px 10px;padding-left:6px;border-left:2px solid var(--slsel-line,#DDE2EC)}' +
   '.slsel-sheet .slsel-opt{padding:13px 12px;font-size:15px}';
   var CARET = '<svg class="slsel-car" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>';
   var CHECK = '<svg class="ck" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>';
@@ -92,6 +96,22 @@
     close();
     var btn = sel.__slbtn; if(!btn || sel.disabled) return;
     var its = items(sel), html = '', idx = 0;
+    var akor = sel.getAttribute('data-akor') === '1';
+    function optHtml(o){
+      return '<div class="slsel-opt' + (o.selected ? ' sel' : '') + (o.disabled ? ' dis' : '') + '" role="option" data-i="' + Array.prototype.indexOf.call(sel.options, o) + '"><span>' + esc(o.textContent.trim()) + '</span>' + CHECK + '</div>';
+    }
+    if(akor){
+      /* akordeon: klik nama region dulu, baru depo-depo region itu muncul */
+      var gs = [], cg = null;
+      its.forEach(function(it){ if(it.g != null){ cg = {g: it.g, os: []}; gs.push(cg); } else if(cg && !it.o.hidden && it.o.value !== '') cg.os.push(it.o); });
+      gs.forEach(function(g, gi){
+        if(g.os.length <= 1){ html += '<div class="slsel-grp">' + esc(g.g) + '</div>' + g.os.map(optHtml).join(''); return; }
+        var hs = g.os.some(function(o){ return o.selected; });
+        html += '<div class="slsel-opt slsel-reg' + (hs ? ' has-sel' : '') + '" role="button" aria-expanded="false" data-reg="' + gi + '"><span>' + esc(g.g) + '<span class="rc">' + g.os.length + ' depo</span></span><svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg></div>' +
+          '<div class="slsel-sub" hidden>' + g.os.map(optHtml).join('') + '</div>';
+      });
+      its = [];
+    }
     its.forEach(function(it){
       if(it.g != null){ html += '<div class="slsel-grp">' + esc(it.g) + '</div>'; return; }
       var o = it.o; if(o.hidden) return;
@@ -116,8 +136,14 @@
     }
     btn.setAttribute('aria-expanded', 'true');
     var st = {sel: sel, btn: btn, pop: pop, ov: ov, hi: -1};
-    var els = function(){ return Array.prototype.slice.call(pop.querySelectorAll('.slsel-opt:not(.dis)')); };
+    var els = function(){ return Array.prototype.slice.call(pop.querySelectorAll('.slsel-opt:not(.dis)')).filter(function(x){ return !x.closest('[hidden]'); }); };
+    function toggleReg(rg){
+      var was = rg.getAttribute('aria-expanded') === 'true';
+      pop.querySelectorAll('.slsel-reg').forEach(function(x){ x.setAttribute('aria-expanded', 'false'); if(x.nextElementSibling) x.nextElementSibling.hidden = true; });
+      if(!was && rg.nextElementSibling){ rg.setAttribute('aria-expanded', 'true'); rg.nextElementSibling.hidden = false; rg.scrollIntoView({block: 'nearest'}); }
+    }
     pop.addEventListener('click', function(e){
+      var rg = e.target.closest('.slsel-reg'); if(rg){ toggleReg(rg); return; }
       var o = e.target.closest('.slsel-opt'); if(!o || o.classList.contains('dis')) return;
       pick(sel, +o.getAttribute('data-i'));
     });
@@ -130,7 +156,7 @@
         e.preventDefault(); cur = e.key === 'ArrowDown' ? Math.min(l.length - 1, cur + 1) : Math.max(0, cur - 1);
         l.forEach(function(x){ x.classList.remove('hi'); }); l[cur].classList.add('hi'); l[cur].scrollIntoView({block: 'nearest'});
       } else if(e.key === 'Enter' || e.key === ' '){
-        if(cur >= 0){ e.preventDefault(); pick(sel, +l[cur].getAttribute('data-i')); }
+        if(cur >= 0){ e.preventDefault(); if(l[cur].classList.contains('slsel-reg')) toggleReg(l[cur]); else pick(sel, +l[cur].getAttribute('data-i')); }
       }
     };
     document.addEventListener('keydown', st.onKey, true);
