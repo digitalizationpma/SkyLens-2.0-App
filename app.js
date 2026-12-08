@@ -386,8 +386,17 @@ function stopBerandaTimer(){ if(berandaTimer){ clearInterval(berandaTimer); bera
 (function isiDropdownDepot(){
   const sel = $('depotInput');
   const names = Object.keys(MANIFEST).sort((a, b) => (MANIFEST[a].region + a).localeCompare(MANIFEST[b].region + b));
-  names.forEach(dep => { const o = document.createElement('option'); o.value = dep; o.textContent = dep + ' (' + MANIFEST[dep].region + ')'; sel.appendChild(o); });
-  const t = document.createElement('option'); t.value = 'TESTING'; t.textContent = 'TESTING (internal)'; sel.appendChild(t);
+  /* pilih area: dikelompokkan per region (klik region dulu, baru depo muncul) */
+  const NAMA_REGION = {R08: 'R08 · Jabar Selatan', R09: 'R09 · Jateng Utara', R13: 'R13 · Jatim Selatan'};
+  const grupReg = {};
+  names.forEach(dep => {
+    const rg = MANIFEST[dep].region;
+    if(!grupReg[rg]){ const g = document.createElement('optgroup'); g.label = NAMA_REGION[rg] || rg; grupReg[rg] = g; sel.appendChild(g); }
+    const o = document.createElement('option'); o.value = dep; o.textContent = dep; grupReg[rg].appendChild(o);
+  });
+  const gt = document.createElement('optgroup'); gt.label = 'Internal';
+  const t = document.createElement('option'); t.value = 'TESTING'; t.textContent = 'TESTING (internal)'; gt.appendChild(t); sel.appendChild(gt);
+  if(Object.keys(grupReg).length > 1) sel.setAttribute('data-akor', '1');
   sel.addEventListener('change', function(){
     $('fldDepot').classList.toggle('on', !!this.value);
     if(!this.value){ resetNama(); return; }
